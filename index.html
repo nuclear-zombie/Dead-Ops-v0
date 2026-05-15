@@ -39,6 +39,13 @@
 
         .overlay-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); display: none; flex-direction: column; justify-content: center; align-items: center; color: #e0c090; pointer-events: auto; z-index: 20; backdrop-filter: blur(4px); }
         .overlay-screen h2 { font-size: 48px; color: #ffaa00; margin-bottom: 20px; }
+        
+        .lang-switcher { margin-top: 30px; display: flex; gap: 15px; z-index: 100; pointer-events: auto; }
+        .lang-btn { padding: 8px 20px; font-size: 18px; font-family: inherit; font-weight: bold; background: transparent; color: #888; border: 2px solid #555; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+        .lang-btn:hover { color: #ccc; border-color: #888; }
+        .lang-btn.active { color: #ffaa00; border-color: #cc8800; background: rgba(255, 170, 0, 0.1); }
+        
+        #wave-message { position: absolute; top: 25%; left: 50%; transform: translateX(-50%); font-size: 42px; color: #ffaa00; text-shadow: 3px 3px 0 #000; font-weight: bold; display: none; z-index: 60; text-align: center; }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
@@ -52,39 +59,53 @@
 <body>
 
     <div id="start-screen">
-        <h1>DESERT CITY OPS</h1>
-        <div class="instructions">
-            <b>УЛИЧНЫЕ БОИ (БЕСКОНЕЧНЫЙ ЗАПАС)</b><br><br>
-            <b>WASD</b> - Перемещение | <b>Мышь</b> - Прицел / Фонарик<br>
-            <b>1, 2, 3</b> - Выбор оружия | <b>Зажать ЛКМ</b> - Авто-огонь<br>
-            <i>Свободное перемещение. Патроны больше не заканчиваются!</i>
+        <h1 id="lbl-title">Dead Blood II</h1>
+        <div id="lbl-subtitle" class="instructions">
+            <b>Survive at all costs</b><br><br>
+            <b>WASD</b> - Move | <b>Mouse</b> - Aim / Flashlight<br>
+            <b>1, 2, 3</b> - Select Weapon | <b>Hold LMB</b> - Auto-fire<br>
+            <i>Free movement. Ammo is infinite!</i>
         </div>
-        <button id="start-btn">В БОЙ</button>
+        <button id="start-btn">INTO BATTLE</button>
+        
+        <div style="margin-top: 25px; text-align: center;">
+            <div id="lbl-map-title" style="font-size: 16px; color: #aaa; margin-bottom: 10px;">SELECT LOCATION:</div>
+            <div class="lang-switcher" style="margin-top: 0; display: inline-flex;">
+                <button class="lang-btn active" data-map="base" onclick="setMap('base')" id="btn-map-base">MILITARY BASE</button>
+                <button class="lang-btn" data-map="forest" onclick="setMap('forest')" id="btn-map-forest">DARK FOREST</button>
+            </div>
+        </div>
+        
+        <div class="lang-switcher">
+            <button class="lang-btn active" onclick="setLang('EN')">EN</button>
+            <button class="lang-btn" onclick="setLang('RU')">RU</button>
+            <button class="lang-btn" onclick="setLang('FR')">FR</button>
+        </div>
     </div>
 
     <div id="pause-screen" class="overlay-screen">
-        <h2>ПАУЗА</h2>
-        <button id="resume-btn">Продолжить</button>
+        <h2 id="lbl-pause-title">PAUSED</h2>
+        <button id="resume-btn">Resume</button>
     </div>
     
     <div id="game-over-screen" class="overlay-screen">
-        <h2 style="color: #ff4444;">ВЫ ПОГИБЛИ</h2>
-        <div style="font-size: 24px; margin-bottom: 30px;">Счет: <span id="final-score">0</span></div>
-        <button id="restart-btn">Начать заново</button>
+        <h2 id="lbl-gameover-title" style="color: #ff4444;">YOU DIED</h2>
+        <div style="font-size: 24px; margin-bottom: 30px;"><span id="lbl-final-score">Score: </span><span id="final-score">0</span></div>
+        <button id="restart-btn">Restart</button>
     </div>
 
     <div id="ui-layer">
         <div id="wave-display" class="hud-panel">
-            <div>Волна: <span id="wave-num" style="color:#ffaa00; font-weight:bold;">1</span></div>
-            <div>Враги: <span id="zombie-count">30</span></div>
-            <div style="font-size: 14px; margin-top: 5px; color:#aaa;">Счет: <span id="score">0</span></div>
+            <div><span id="lbl-wave">Wave: </span><span id="wave-num" style="color:#ffaa00; font-weight:bold;">1</span></div>
+            <div><span id="lbl-enemies">Enemies: </span><span id="zombie-count">30</span></div>
+            <div style="font-size: 14px; margin-top: 5px; color:#aaa;"><span id="lbl-score">Score: </span><span id="score">0</span></div>
         </div>
         
         <div id="ammo-display" class="hud-panel">
-            <div id="weapon-name" class="weapon-name">АВТОМАТ (1)</div>
+            <div id="weapon-name" class="weapon-name">ASSAULT RIFLE (1)</div>
             <div class="ammo-count"><span id="ammo-text">∞</span> / <span id="max-ammo-text">∞</span></div>
-            <div class="mag-count" id="mag-container">Магазины/Запас: <span id="mag-count" style="color:#fff;">∞</span></div>
-            <div id="reload-warn" class="reload-warning">ПЕРЕЗАРЯДКА! (R)</div>
+            <div class="mag-count" id="mag-container"><span id="lbl-mag">Mag/Reserve: </span><span id="mag-count" style="color:#fff;">∞</span></div>
+            <div id="reload-warn" class="reload-warning">RELOAD! (R)</div>
         </div>
         
         <div id="health-bar-container">
@@ -94,11 +115,111 @@
         
         <button id="pause-btn">||</button>
         <canvas id="radar" width="100" height="100"></canvas>
+        <div id="wave-message"></div>
     </div>
     
     <div id="crosshair"></div>
 
     <script>
+        const translations = {
+            EN: {
+                title: "DEAD BLOOD II",
+                inst_title: "<b>Survive at all costs</b><br><br>",
+                inst_body: "<b>WASD</b> - Move | <b>Mouse</b> - Aim / Flashlight<br><b>1, 2, 3</b> - Select Weapon | <b>Hold LMB</b> - Auto-fire<br><i>Free movement. Ammo is infinite!</i>",
+                start_btn: "INTO BATTLE",
+                pause_title: "PAUSED",
+                resume_btn: "Resume",
+                game_over: "YOU DIED",
+                score_lbl: "Score: ",
+                restart_btn: "Restart",
+                wave_lbl: "Wave: ",
+                enemies_lbl: "Enemies: ",
+                mag_lbl: "Mag/Reserve: ",
+                wep_1: "ASSAULT RIFLE",
+                wep_2: "SHOTGUN",
+                wep_3: "FLAMETHROWER",
+                wave_countdown: "New wave in {sec}s!",
+                map_lbl: "SELECT LOCATION:",
+                map_base: "MILITARY BASE",
+                map_forest: "DARK FOREST"
+            },
+            RU: {
+                title: "DEAD BLOOD II",
+                inst_title: "<b>Выжить любой ценой</b><br><br>",
+                inst_body: "<b>WASD</b> - Перемещение | <b>Мышь</b> - Прицел / Фонарик<br><b>1, 2, 3</b> - Выбор оружия | <b>Зажать ЛКМ</b> - Авто-огонь<br><i>Свободное перемещение. Патроны больше не заканчиваются!</i>",
+                start_btn: "В БОЙ",
+                pause_title: "ПАУЗА",
+                resume_btn: "Продолжить",
+                game_over: "ВЫ ПОГИБЛИ",
+                score_lbl: "Счет: ",
+                restart_btn: "Начать заново",
+                wave_lbl: "Волна: ",
+                enemies_lbl: "Враги: ",
+                mag_lbl: "Магазины/Запас: ",
+                wep_1: "АВТОМАТ",
+                wep_2: "ДРОБОВИК",
+                wep_3: "ОГНЕМЕТ",
+                wave_countdown: "Новая волна через {sec} сек!",
+                map_lbl: "ВЫБЕРИТЕ ЛОКАЦИЮ:",
+                map_base: "ВОЕННАЯ БАЗА",
+                map_forest: "ТЕМНЫЙ ЛЕС"
+            },
+            FR: {
+                title: "DEAD BLOOD II",
+                inst_title: "<b>Survivre à tout prix</b><br><br>",
+                inst_body: "<b>Z/Q/S/D</b> - Se déplacer | <b>Souris</b> - Viser/Lampe<br><b>1, 2, 3</b> - Changer d'arme | <b>Clic Gauche</b> - Tir auto<br><i>Mouvement libre. Munitions illimitées !</i>",
+                start_btn: "AU COMBAT",
+                pause_title: "PAUSE",
+                resume_btn: "Reprendre",
+                game_over: "VOUS ÊTES MORT",
+                score_lbl: "Score : ",
+                restart_btn: "Recommencer",
+                wave_lbl: "Vague : ",
+                enemies_lbl: "Ennemis : ",
+                mag_lbl: "Mag/Réserve : ",
+                wep_1: "FUSIL D'ASSAUT",
+                wep_2: "FUSIL À POMPE",
+                wep_3: "LANCE-FLAMMES",
+                wave_countdown: "Nouvelle vague dans {sec}s !",
+                map_lbl: "CHOISIR LE LIEU:",
+                map_base: "BASE MILITAIRE",
+                map_forest: "FORÊT SOMBRE"
+            }
+        };
+        let currentLang = 'EN';
+        
+        function setLang(lang) {
+            currentLang = lang;
+            const t = translations[lang];
+            
+            document.getElementById('lbl-title').innerText = t.title;
+            document.getElementById('lbl-subtitle').innerHTML = t.inst_title + t.inst_body;
+            document.getElementById('start-btn').innerText = t.start_btn;
+            
+            document.getElementById('lbl-pause-title').innerText = t.pause_title;
+            document.getElementById('resume-btn').innerText = t.resume_btn;
+            
+            document.getElementById('lbl-gameover-title').innerText = t.game_over;
+            document.getElementById('lbl-final-score').innerText = t.score_lbl;
+            document.getElementById('restart-btn').innerText = t.restart_btn;
+            
+            document.getElementById('lbl-wave').innerText = t.wave_lbl;
+            document.getElementById('lbl-enemies').innerText = t.enemies_lbl;
+            document.getElementById('lbl-score').innerText = t.score_lbl;
+            document.getElementById('lbl-mag').innerText = t.mag_lbl;
+            
+            document.getElementById('lbl-map-title').innerText = t.map_lbl;
+            document.getElementById('btn-map-base').innerText = t.map_base;
+            document.getElementById('btn-map-forest').innerText = t.map_forest;
+            
+            document.querySelectorAll('.lang-btn:not([data-map])').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.innerText === lang) btn.classList.add('active');
+            });
+            
+            if (typeof updateWeaponUI === 'function') updateWeaponUI();
+        }
+
         let scene, camera, renderer, composer;
         let player, playerBody, flashLight;
         let clock = new THREE.Clock();
@@ -140,10 +261,12 @@
         let lastShootTime = 0;
         
         let wave = 1;
-        let zombiesToSpawn = 30;
+        let zombiesToSpawn = 15;
         let zombiesAlive = 0;
         let spawnTimer = 0;
         let score = 0;
+        let waveCountdown = 0; // Таймер до следующей волны
+        let damageMultiplier = 1.0; // Бонус урона за каждую волну
         
         let killsSinceAmmo = 0, nextAmmoKills = Math.floor(Math.random() * 11) + 10;
         let killsSinceSmallMedkit = 0, nextSmallMedkitKills = Math.floor(Math.random() * 6) + 5;
@@ -154,19 +277,46 @@
         let isPaused = false;
         let walkTimer = 0; 
         
-        // --- СИСТЕМА ГОРОДА ---
+        // --- СИСТЕМА ГОРОДА И КАРТ ---
         const chunkSize = 25; 
         const gridSize = 10;   
         const activeChunks = new Map();
         
-        const worldGrid = [];
+        let currentMapId = 'base';
+        let staticWorldObjs = [];
+        
+        function setMap(mapId) {
+            currentMapId = mapId;
+            document.querySelectorAll('[data-map]').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.dataset.map === mapId) btn.classList.add('active');
+            });
+            if (scene) resetWorld(); // Если сцена уже загружена - пересобираем мир
+        }
+        
+        // Матрица военной базы
+        const worldGridBase = [];
         for(let i=0; i<gridSize; i++){
-            worldGrid[i] = [];
+            worldGridBase[i] = [];
             for(let j=0; j<gridSize; j++){
-                worldGrid[i][j] = Math.random() > 0.45 ? 1 : 0; 
+                worldGridBase[i][j] = Math.random() > 0.45 ? 1 : 0; 
             }
         }
-        worldGrid[5][5] = 0; worldGrid[5][4] = 0; worldGrid[5][6] = 0; worldGrid[4][5] = 0; worldGrid[6][5] = 0;
+        worldGridBase[5][5] = 0; worldGridBase[5][4] = 0; worldGridBase[5][6] = 0; worldGridBase[4][5] = 0; worldGridBase[6][5] = 0;
+        
+        // Матрица темного леса
+        const worldGridForest = [];
+        for(let i=0; i<gridSize; i++){
+            worldGridForest[i] = [];
+            for(let j=0; j<gridSize; j++){
+                let type = 0; // 0 - Густой лес
+                const r = Math.random();
+                if (r > 0.85) type = 2; // Озеро
+                else if (r > 0.65) type = 1; // Скалы
+                worldGridForest[i][j] = type;
+            }
+        }
+        worldGridForest[5][5] = 0; worldGridForest[5][4] = 0; worldGridForest[5][6] = 0; worldGridForest[4][5] = 0; worldGridForest[6][5] = 0;
         
         const weaponNameText = document.getElementById('weapon-name');
         const ammoText = document.getElementById('ammo-text');
@@ -188,7 +338,6 @@
         const radarRange = 50; 
 
         // Инициализация Howler.js и загрузка звуков (Mixkit)
-        // Заменили ссылки, так как Wikimedia блокирует CORS-запросы для Web Audio API
         const sounds = {
             shoot_ar: new Howl({ src: ['https://assets.mixkit.co/active_storage/sfx/1476/1476-preview.mp3'], volume: 0.3 }),
             shoot_sg: new Howl({ src: ['https://assets.mixkit.co/active_storage/sfx/1476/1476-preview.mp3'], volume: 0.8, rate: 0.5 }), // Пониженный тон = мощный и тяжелый басистый выстрел
@@ -203,8 +352,6 @@
         };
 
         function initAudio() {
-            // Howler.js автоматически активирует AudioContext при клике пользователя, 
-            // но мы можем дополнительно пнуть его явно:
             if (typeof Howler !== 'undefined' && Howler.ctx) {
                 Howler.ctx.resume();
             }
@@ -213,26 +360,24 @@
         let lastFlameSound = 0;
 
         function playSound(type) {
-            // Ограничиваем частоту воспроизведения звука огнемета, так как он стреляет очень часто
             if (type === 'flamethrower') {
                 const now = Date.now();
                 if (now - lastFlameSound < 150) return; 
                 lastFlameSound = now;
             }
-            
             if (sounds[type]) {
                 sounds[type].play();
             }
         }
 
-        // --- ПРОЦЕДУРНЫЕ ТЕКСТУРЫ ---
+        // --- ПРОЦЕДУРНЫЕ ТЕКСТУРЫ (ОПТИМИЗИРОВАННЫЕ) ---
         function createSandTexture() {
-            const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512;
+            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#a69076'; ctx.fillRect(0, 0, 512, 512);
-            for(let i=0; i<15000; i++) {
+            ctx.fillStyle = '#a69076'; ctx.fillRect(0, 0, 256, 256);
+            for(let i=0; i<4000; i++) {
                 ctx.fillStyle = Math.random() > 0.5 ? '#8f7a60' : '#bdab95';
-                ctx.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+                ctx.fillRect(Math.random()*256, Math.random()*256, 2, 2);
             }
             const tex = new THREE.CanvasTexture(canvas);
             tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
@@ -241,12 +386,12 @@
         }
 
         function createAsphaltTexture() {
-            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 256, 256);
-            for(let i=0; i<8000; i++) {
+            ctx.fillStyle = '#222'; ctx.fillRect(0, 0, 128, 128);
+            for(let i=0; i<2000; i++) {
                 ctx.fillStyle = Math.random() > 0.5 ? '#1a1a1a' : '#2a2a2a';
-                ctx.fillRect(Math.random()*256, Math.random()*256, 2, 2);
+                ctx.fillRect(Math.random()*128, Math.random()*128, 2, 2);
             }
             const tex = new THREE.CanvasTexture(canvas);
             tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
@@ -255,27 +400,27 @@
         }
 
         function createConcreteTexture(bg, fg) {
-            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 256);
-            for(let i=0; i<5000; i++) {
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
+            for(let i=0; i<1500; i++) {
                 ctx.fillStyle = fg; ctx.globalAlpha = Math.random() * 0.4;
-                ctx.fillRect(Math.random()*256, Math.random()*256, Math.random()*4+1, Math.random()*4+1);
+                ctx.fillRect(Math.random()*128, Math.random()*128, Math.random()*4+1, Math.random()*4+1);
             }
             ctx.globalAlpha = 1.0; ctx.strokeStyle = fg; ctx.lineWidth = 2;
-            ctx.strokeRect(0, 0, 256, 256);
+            ctx.strokeRect(0, 0, 128, 128);
             const tex = new THREE.CanvasTexture(canvas);
             return tex;
         }
 
         function createCamoTexture() {
-            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#4b5320'; ctx.fillRect(0, 0, 256, 256);
-            for(let i=0; i<40; i++) {
+            ctx.fillStyle = '#4b5320'; ctx.fillRect(0, 0, 128, 128);
+            for(let i=0; i<20; i++) {
                 ctx.fillStyle = ['#3e451c', '#2c3315', '#6b7336'][Math.floor(Math.random()*3)];
                 ctx.beginPath();
-                ctx.arc(Math.random()*256, Math.random()*256, Math.random()*25+10, 0, Math.PI*2);
+                ctx.arc(Math.random()*128, Math.random()*128, Math.random()*15+5, 0, Math.PI*2);
                 ctx.fill();
             }
             const tex = new THREE.CanvasTexture(canvas);
@@ -283,28 +428,69 @@
         }
 
         function createWoodTexture() {
-            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#6b4423'; ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = '#6b4423'; ctx.fillRect(0, 0, 128, 128);
             ctx.fillStyle = '#4a2f18';
-            for(let i=0; i<2000; i++) {
-                ctx.fillRect(Math.random()*256, Math.random()*256, Math.random()*40+10, 2);
+            for(let i=0; i<500; i++) {
+                ctx.fillRect(Math.random()*128, Math.random()*128, Math.random()*20+5, 2);
             }
             const tex = new THREE.CanvasTexture(canvas);
             return tex;
         }
 
         function createCrateTexture() {
-            const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#8b5a2b'; ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = '#8b5a2b'; ctx.fillRect(0, 0, 128, 128);
             ctx.fillStyle = '#5c3a18';
-            for(let i=0; i<1500; i++) { ctx.fillRect(Math.random()*256, Math.random()*256, Math.random()*30+10, 2); }
-            ctx.strokeStyle = '#3d250f'; ctx.lineWidth = 16;
-            ctx.strokeRect(0, 0, 256, 256);
-            ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(256,256); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(256,0); ctx.lineTo(0,256); ctx.stroke();
+            for(let i=0; i<500; i++) { ctx.fillRect(Math.random()*128, Math.random()*128, Math.random()*20+5, 2); }
+            ctx.strokeStyle = '#3d250f'; ctx.lineWidth = 8;
+            ctx.strokeRect(0, 0, 128, 128);
+            ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(128,128); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(128,0); ctx.lineTo(0,128); ctx.stroke();
             const tex = new THREE.CanvasTexture(canvas);
+            return tex;
+        }
+
+        function createGrassTexture() {
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#152b12'; ctx.fillRect(0, 0, 128, 128);
+            for(let i=0; i<3000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? '#1a3617' : '#0e1c0c';
+                ctx.fillRect(Math.random()*128, Math.random()*128, 2, 2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(50, 50);
+            return tex;
+        }
+
+        function createRockTexture() {
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#333'; ctx.fillRect(0, 0, 128, 128);
+            for(let i=0; i<2000; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? '#222' : '#444';
+                ctx.globalAlpha = Math.random() * 0.5;
+                ctx.fillRect(Math.random()*128, Math.random()*128, Math.random()*5+2, Math.random()*5+2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            return tex;
+        }
+
+        function createWaterTexture() {
+            const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0a1e3f'; ctx.fillRect(0, 0, 128, 128);
+            for(let i=0; i<1000; i++) {
+                ctx.fillStyle = '#112d59';
+                ctx.fillRect(Math.random()*128, Math.random()*128, Math.random()*10+5, 2);
+            }
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 3);
             return tex;
         }
 
@@ -315,6 +501,9 @@
         const texCamo = createCamoTexture();
         const texWood = createWoodTexture();
         const texCrate = createCrateTexture();
+        const texGrass = createGrassTexture();
+        const texRock = createRockTexture();
+        const texWater = createWaterTexture();
 
         // --- МАТЕРИАЛЫ ---
         const mats = {
@@ -335,6 +524,9 @@
             wood: new THREE.MeshStandardMaterial({ map: texWood, roughness: 1.0 }),
             crateMat: new THREE.MeshStandardMaterial({ map: texCrate, roughness: 0.9 }),
             concrete: new THREE.MeshStandardMaterial({ map: texBuilding, roughness: 1.0 }),
+            grass: new THREE.MeshStandardMaterial({ map: texGrass, roughness: 1.0, flatShading: true }),
+            rock: new THREE.MeshStandardMaterial({ map: texRock, roughness: 0.8, flatShading: true }),
+            water: new THREE.MeshStandardMaterial({ map: texWater, roughness: 0.1, metalness: 0.3, flatShading: true }),
 
             glassDark: new THREE.MeshStandardMaterial({ color: 0x223344, roughness: 0.2, flatShading: true }), 
             
@@ -348,17 +540,19 @@
             zombieGreen: new THREE.MeshStandardMaterial({ color: 0x558855, roughness: 0.8 }),
             zombieYellow: new THREE.MeshStandardMaterial({ color: 0xcccc44, roughness: 0.8 }),
             zombieRed: new THREE.MeshStandardMaterial({ color: 0xcc4444, roughness: 0.8 }),
-            zombieEye: new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xffaa00, emissiveIntensity: 5.0 }),
+            zombieEye: new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 12.0 }), // Красные, очень яркие глаза
             fireCore: new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.9 }),
             blood: new THREE.MeshBasicMaterial({ color: 0x770000, transparent: true, opacity: 0.8, depthWrite: false })
         };
 
-        const viewSize = 13.5; 
+        const viewSize = 12.0; 
 
         function init() {
+            setLang('EN'); 
+
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x020406); // Темное ночное небо
-            scene.fog = new THREE.FogExp2(0x020406, 0.025); // Густой мрачный туман
+            scene.background = new THREE.Color(0x010203); 
+            scene.fog = new THREE.FogExp2(0x010203, 0.035); 
 
             legGeo = new THREE.CylinderGeometry(0.12, 0.08, 0.5, 8);
             legGeo.translate(0, -0.25, 0);
@@ -366,7 +560,7 @@
             const aspect = window.innerWidth / window.innerHeight;
             camera = new THREE.OrthographicCamera(-viewSize * aspect, viewSize * aspect, viewSize, -viewSize, 1, 1000);
             
-            renderer = new THREE.WebGLRenderer({ antialias: true }); 
+            renderer = new THREE.WebGLRenderer({ antialias: false }); 
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.shadowMap.enabled = true;
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -377,33 +571,22 @@
             document.body.appendChild(renderer.domElement);
 
             const renderScene = new THREE.RenderPass(scene, camera);
-            const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.5, 0.4, 0.85); // Усилили свечение (Bloom)
+            const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth/2, window.innerHeight/2), 1.5, 0.4, 0.85); 
             composer = new THREE.EffectComposer(renderer);
             composer.addPass(renderScene);
             composer.addPass(bloomPass);
 
-            const ambientLight = new THREE.AmbientLight(0x446688, 0.15); // Холодный лунный свет
+            const ambientLight = new THREE.AmbientLight(0x446688, 2); 
             scene.add(ambientLight);
-            const dirLight = new THREE.DirectionalLight(0x6688aa, 0.3); // Мягкие тени
+            const dirLight = new THREE.DirectionalLight(0x6688aa, 0.1); 
             dirLight.position.set(40, 60, 20);
             dirLight.castShadow = true;
-            dirLight.shadow.mapSize.width = 2048;
-            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.mapSize.width = 1024; 
+            dirLight.shadow.mapSize.height = 1024; 
             scene.add(dirLight);
 
             createPlayer();
-
-            const groundGeo = new THREE.PlaneGeometry(2000, 2000);
-            const ground = new THREE.Mesh(groundGeo, mats.ground);
-            ground.rotation.x = -Math.PI / 2;
-            ground.receiveShadow = true;
-            scene.add(ground);
-
-            // Ограничивающий забор карты
-            createProps('solid_wall', 125, -1, 0, 252);
-            createProps('solid_wall', 125, 251, 0, 252); 
-            createProps('solid_wall', -1, 125, Math.PI/2, 252);
-            createProps('solid_wall', 251, 125, Math.PI/2, 252); 
+            buildStaticWorld();
 
             player.position.set(125, 0, 125);
             camera.position.set(100, 30, 150);
@@ -423,6 +606,49 @@
             
             updateWeaponUI();
             animate();
+        }
+
+        function buildStaticWorld() {
+            staticWorldObjs.forEach(obj => {
+                scene.remove(obj);
+                if(obj.userData && obj.userData.isBox) {
+                    const idx = obstacles.indexOf(obj);
+                    if(idx > -1) obstacles.splice(idx, 1);
+                }
+            });
+            staticWorldObjs = [];
+
+            const groundGeo = new THREE.PlaneGeometry(2000, 2000);
+            const groundMat = currentMapId === 'forest' ? mats.grass : mats.ground;
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            staticWorldObjs.push(ground);
+
+            if (currentMapId === 'base') {
+                staticWorldObjs.push(createProps('solid_wall', 125, -1, 0, 252));
+                staticWorldObjs.push(createProps('solid_wall', 125, 251, 0, 252)); 
+                staticWorldObjs.push(createProps('solid_wall', -1, 125, Math.PI/2, 252));
+                staticWorldObjs.push(createProps('solid_wall', 251, 125, Math.PI/2, 252)); 
+            } else {
+                staticWorldObjs.push(createProps('boundary_rocks', 125, -5, 0, 260));
+                staticWorldObjs.push(createProps('boundary_rocks', 125, 255, 0, 260)); 
+                staticWorldObjs.push(createProps('boundary_rocks', -5, 125, Math.PI/2, 260));
+                staticWorldObjs.push(createProps('boundary_rocks', 255, 125, Math.PI/2, 260)); 
+            }
+        }
+
+        function resetWorld() {
+            for (const [key, data] of activeChunks.entries()) {
+                data.forEach(o => { 
+                    scene.remove(o); 
+                    const i = obstacles.indexOf(o); if(i>-1) obstacles.splice(i,1); 
+                    const j = viewBlockers.indexOf(o); if(j>-1) viewBlockers.splice(j,1);
+                });
+            }
+            activeChunks.clear();
+            buildStaticWorld();
         }
 
         function createPlayer() {
@@ -458,7 +684,6 @@
             const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.15, 0.6), mats.gun); receiver.position.set(0, 0, 0.1); gun.add(receiver);
             const silencer = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 12), mats.desertDark); silencer.rotation.x = Math.PI/2; silencer.position.set(0, 0.02, 0.6); gun.add(silencer);
             
-            // Пилотный огонек огнемета (скрыт по умолчанию)
             playerFlame = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.8 }));
             playerFlame.position.set(0, 0.02, 0.82);
             playerFlameLight = new THREE.PointLight(0xff6600, 1.0, 3);
@@ -469,7 +694,6 @@
             
             playerBody.add(gun);
             
-            // Красный лазерный прицел
             const laserMat = new THREE.MeshBasicMaterial({ color: 0xff0000, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
             const laserGeo = new THREE.CylinderGeometry(0.015, 0.015, 40, 4);
             laserGeo.translate(0, 20, 0); 
@@ -478,17 +702,21 @@
             laserSight.position.set(0.25, 0.85, 0.8); 
             playerBody.add(laserSight);
             
-            flashLight = new THREE.SpotLight(0xffeedd, 3.0, 50, Math.PI / 7, 0.3, 1);
+            flashLight = new THREE.SpotLight(0xffeedd, 40.0, 200, Math.PI / 3.5, 0.8, 1.5); 
             flashLight.position.set(0.2, 1.2, 0.5);
             flashLight.castShadow = true;
-            flashLight.shadow.mapSize.width = 1024;
-            flashLight.shadow.mapSize.height = 1024;
+            flashLight.shadow.mapSize.width = 512; 
+            flashLight.shadow.mapSize.height = 512;
             
             const flashTarget = new THREE.Object3D();
-            flashTarget.position.set(0, 1.2, 10); 
+            flashTarget.position.set(0, 0.0, 15);
+            
+            const auraLight = new THREE.PointLight(0xffeedd, 8.0, 15);
+            auraLight.position.set(0, 2.0, 0); 
             
             playerBody.add(flashLight);
             playerBody.add(flashTarget);
+            playerBody.add(auraLight); 
             flashLight.target = flashTarget;
 
             playerLegs = new THREE.Group();
@@ -506,7 +734,6 @@
             const rand = Math.random();
             let cloth, hp, scale = 1.0;
             
-            // 50% зеленый (1 ХП), 30% желтый (3 ХП), 20% красный (7 ХП)
             if (rand < 0.5) { 
                 cloth = mats.zombieGreen; 
                 hp = 1; 
@@ -527,12 +754,10 @@
             const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 12), cloth);
             head.position.set(0, 1.4, 0.0); head.castShadow = true; enemy.add(head);
 
-            // Светящиеся во тьме глаза
             const eyeGeo = new THREE.SphereGeometry(0.04, 8, 8);
             const eyeL = new THREE.Mesh(eyeGeo, mats.zombieEye); eyeL.position.set(0.1, 1.45, 0.22); enemy.add(eyeL);
             const eyeR = new THREE.Mesh(eyeGeo, mats.zombieEye); eyeR.position.set(-0.1, 1.45, 0.22); enemy.add(eyeR);
 
-            // Руки вытянуты вперед (асимметричная жуткая поза)
             const armGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.51, 8);
             const armL = new THREE.Mesh(armGeo, cloth); armL.rotation.x = Math.PI/2; armL.position.set(0.35, 1.0, 0.3); armL.rotation.z = -0.2; enemy.add(armL);
             const armR = new THREE.Mesh(armGeo, cloth); armR.rotation.x = Math.PI/2; armR.position.set(-0.35, 1.0, 0.3); armR.rotation.z = 0.2; enemy.add(armR);
@@ -545,7 +770,7 @@
             
             enemy.userData = {
                 hp: hp,
-                speed: playerSpeed * 0.9, // На 10% медленнее игрока
+                speed: playerSpeed * 0.9, 
                 radius: 0.4 * scale,
                 attackTimer: 0,
                 legL: legL,
@@ -565,12 +790,46 @@
 
         function createProps(type, x, z, rot, customLen = 0) {
             let mesh = new THREE.Group(), hw, hd, hp = 10;
+            let isWater = false;
             
             if (type === 'solid_wall') { 
                 const w = customLen, h = 10, d = 2;
                 const wall = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.blackRubber);
                 wall.position.y = h/2; mesh.add(wall);
                 hw = (rot===0) ? w/2 : d/2; hd = (rot===0) ? d/2 : w/2; hp = 99999;
+            } else if (type === 'boundary_rocks') {
+                const w = customLen, h = 15, d = 10;
+                for(let i=0; i<customLen; i+=8) {
+                    const r = new THREE.Mesh(new THREE.DodecahedronGeometry(6 + Math.random()*4), mats.rock);
+                    r.position.set( (rot===0) ? (i - customLen/2) : 0, 4, (rot===0) ? 0 : (i - customLen/2) );
+                    r.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+                    r.castShadow = true; mesh.add(r);
+                }
+                hw = (rot===0) ? w/2 : d/2; hd = (rot===0) ? d/2 : w/2; hp = 99999;
+            } else if (type === 'rock_large') {
+                const r = new THREE.Mesh(new THREE.DodecahedronGeometry(2 + Math.random()*2), mats.rock);
+                r.position.y = 1.5; r.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+                r.castShadow = true; mesh.add(r);
+                hw = 1.5; hd = 1.5; hp = 200;
+            } else if (type === 'rock_small') {
+                const r = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 + Math.random()*0.8), mats.rock);
+                r.position.y = 0.5; r.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+                r.castShadow = true; mesh.add(r);
+                hw = 0.8; hd = 0.8; hp = 50;
+            } else if (type === 'water_pool') {
+                const w = 25, d = 25;
+                const water = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mats.water);
+                water.rotation.x = -Math.PI / 2;
+                water.position.y = 0.05;
+                mesh.add(water);
+                
+                for(let i=0; i<8; i++) {
+                    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.8), mats.rock);
+                    rock.position.set((Math.random()-0.5)*20, 0.4, (Math.random()-0.5)*20);
+                    mesh.add(rock);
+                }
+                hw = 12.5; hd = 12.5; hp = 99999;
+                isWater = true; 
             } else if (type === 'tree') {
                 const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 2, 6), mats.wood);
                 trunk.position.y = 1; mesh.add(trunk);
@@ -599,22 +858,15 @@
                 const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.3), mats.lampGlow);
                 bulb.position.set(0.3, 3.95, 0); mesh.add(bulb);
                 
-                // Настоящий источник света от фонаря
-                const spotLight = new THREE.SpotLight(0xffddaa, 1.5, 15, Math.PI/4, 0.5, 2);
-                spotLight.position.set(0.3, 3.9, 0);
-                spotLight.target.position.set(0.3, 0, 0);
-                mesh.add(spotLight); mesh.add(spotLight.target);
-                
                 const pool = new THREE.Mesh(new THREE.CircleGeometry(4, 16), mats.lightDecalMat);
                 pool.rotation.x = -Math.PI / 2; pool.position.set(0.3, 0.05, 0); mesh.add(pool);
 
                 hw = 0.3; hd = 0.3; hp = 15;
             } else if (type === 'barrel_fire') {
-                // Горящая бочка (источник освещения и атмосферы)
                 const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.2, 12), mats.blackRubber);
                 barrel.position.y = 0.6; barrel.castShadow = true; mesh.add(barrel);
                 
-                const fireLight = new THREE.PointLight(0xff6600, 2.0, 10);
+                const fireLight = new THREE.PointLight(0xff6600, 1.5, 6); 
                 fireLight.position.set(0, 1.5, 0); mesh.add(fireLight);
                 
                 const fireMesh = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 8), mats.fireCore);
@@ -656,11 +908,8 @@
                 const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 1.2), mats.camoMat); cabin.position.set(0, 1.35, 1.4); cabin.castShadow = true; mesh.add(cabin);
                 const win = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.1), mats.glassDark); win.position.set(0, 1.5, 2.01); mesh.add(win);
                 
-                // Фары грузовика
                 const hL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.1), mats.lampGlow); hL.position.set(0.6, 0.5, 2.01); mesh.add(hL);
                 const hR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.1), mats.lampGlow); hR.position.set(-0.6, 0.5, 2.01); mesh.add(hR);
-                const lightL = new THREE.SpotLight(0xffeedd, 2.0, 15, Math.PI/6, 0.5, 1); lightL.position.set(0.6, 0.5, 2.0); lightL.target.position.set(0.6, 0, 10); mesh.add(lightL); mesh.add(lightL.target);
-                const lightR = new THREE.SpotLight(0xffeedd, 2.0, 15, Math.PI/6, 0.5, 1); lightR.position.set(-0.6, 0.5, 2.0); lightR.target.position.set(-0.6, 0, 10); mesh.add(lightR); mesh.add(lightR.target);
 
                 const launcher = new THREE.Group();
                 const lBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 2.6), mats.desertDark); launcher.add(lBase);
@@ -683,7 +932,6 @@
                 const gun1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.5, 8), mats.camoMat); gun1.rotation.x = Math.PI/2; gun1.position.set(0.3, 1.4, 1.5); gun1.castShadow = true; mesh.add(gun1);
                 const gun2 = gun1.clone(); gun2.position.set(-0.3, 1.4, 1.5); mesh.add(gun2);
                 
-                // Фары танка
                 const hL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.1), mats.lampGlow); hL.position.set(0.8, 0.9, 2.01); mesh.add(hL);
                 const hR = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.1), mats.lampGlow); hR.position.set(-0.8, 0.9, 2.01); mesh.add(hR);
 
@@ -724,7 +972,7 @@
             } else { return null; }
 
             mesh.position.set(x, 0, z); mesh.rotation.y = rot;
-            mesh.userData = { isBox: true, boxSize: new THREE.Vector3(hw*2, 2, hd*2), hp: hp, mainMat: mesh.children[0].material };
+            mesh.userData = { isBox: true, boxSize: new THREE.Vector3(hw*2, 2, hd*2), hp: hp, mainMat: mesh.children[0].material, isWater: isWater };
             scene.add(mesh); obstacles.push(mesh); viewBlockers.push(mesh); return mesh;
         }
 
@@ -763,13 +1011,18 @@
         }
 
         function generateChunk(cx, cz) {
+            if (currentMapId === 'base') generateBaseChunk(cx, cz);
+            else generateForestChunk(cx, cz);
+        }
+
+        function generateBaseChunk(cx, cz) {
             const objs = [];
             const sx = cx * chunkSize;
             const sz = cz * chunkSize;
             
             objs.push(createRoadDecal(sx, sz));
             
-            if (worldGrid[cx][cz] === 1) {
+            if (worldGridBase[cx][cz] === 1) {
                 const bX = sx + 12.5; const bZ = sz + 12.5;
                 const blockBase = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), mats.desertBase);
                 blockBase.rotation.x = -Math.PI/2; blockBase.position.set(bX, 0.02, bZ);
@@ -809,6 +1062,47 @@
             activeChunks.set(`${cx},${cz}`, objs);
         }
 
+        function generateForestChunk(cx, cz) {
+            const objs = [];
+            const sx = cx * chunkSize;
+            const sz = cz * chunkSize;
+            
+            const cellType = worldGridForest[cx][cz]; 
+            
+            if (cellType === 2) {
+                const bX = sx + 12.5; const bZ = sz + 12.5;
+                const pool = createProps('water_pool', bX, bZ, 0);
+                if (pool) objs.push(pool);
+            } else if (cellType === 1) {
+                const bX = sx + 12.5; const bZ = sz + 12.5;
+                for(let i=0; i<3; i++) {
+                    objs.push(createProps('rock_large', bX + (Math.random()-0.5)*15, bZ + (Math.random()-0.5)*15, Math.random()*Math.PI));
+                }
+                for(let i=0; i<6; i++) {
+                    objs.push(createProps('rock_small', bX + (Math.random()-0.5)*20, bZ + (Math.random()-0.5)*20, Math.random()*Math.PI));
+                }
+                if (Math.random() > 0.7) objs.push(createProps('barrel_fire', bX, bZ, 0)); 
+            } else {
+                for(let i=0; i<12; i++) {
+                    const px = sx + Math.random() * 25;
+                    const pz = sz + Math.random() * 25;
+                    objs.push(createProps('tree', px, pz, Math.random()*Math.PI));
+                }
+                for(let i=0; i<15; i++) {
+                    const px = sx + Math.random() * 25;
+                    const pz = sz + Math.random() * 25;
+                    objs.push(createProps('bush', px, pz, Math.random()*Math.PI));
+                }
+                for(let i=0; i<4; i++) {
+                    const px = sx + Math.random() * 25;
+                    const pz = sz + Math.random() * 25;
+                    objs.push(createProps(Math.random()>0.5 ? 'logs' : 'rock_small', px, pz, Math.random()*Math.PI));
+                }
+            }
+            
+            activeChunks.set(`${cx},${cz}`, objs.filter(o => o !== null));
+        }
+
         function takeDamage(amount) {
             if (health <= 0) return;
             health -= amount;
@@ -826,32 +1120,27 @@
 
         function spawnLoot(x, z, type) {
             let drop = new THREE.Group();
-            let meshObj, light;
+            let meshObj;
             
             if (type === 'ammo') {
                 meshObj = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.6), new THREE.MeshStandardMaterial({color: 0x22ff22, emissive: 0x118811, emissiveIntensity: 1.5}));
-                light = new THREE.PointLight(0x22ff22, 1.5, 4);
             } else if (type === 'medkit_small') {
                 meshObj = new THREE.Group();
                 const box = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.4), new THREE.MeshStandardMaterial({color: 0xdddddd}));
                 const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.31, 0.2), new THREE.MeshStandardMaterial({color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 2}));
                 const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.31, 0.1), new THREE.MeshStandardMaterial({color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 2}));
                 meshObj.add(box); meshObj.add(cross1); meshObj.add(cross2);
-                light = new THREE.PointLight(0xff0000, 1.5, 4);
             } else if (type === 'medkit_large') {
                 meshObj = new THREE.Group();
                 const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 0.6), new THREE.MeshStandardMaterial({color: 0xdddddd}));
                 const cross1 = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.41, 0.3), new THREE.MeshStandardMaterial({color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 2}));
                 const cross2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.41, 0.15), new THREE.MeshStandardMaterial({color: 0xff0000, emissive: 0xff0000, emissiveIntensity: 2}));
                 meshObj.add(box); meshObj.add(cross1); meshObj.add(cross2);
-                light = new THREE.PointLight(0xff0000, 2.0, 6);
             }
             
             drop.add(meshObj);
-            drop.add(light);
             drop.position.set(x, 0.5, z); 
             
-            // Сохраняем начальные координаты для плавной анимации (bobbing)
             drop.userData = { type: type, startY: 0.5, timeOffset: Math.random() * Math.PI * 2 };
             scene.add(drop); drops.push(drop);
         }
@@ -864,20 +1153,16 @@
             zombiesAlive--; 
             score += 15; 
             
-            // Останавливаем анимацию ног
             e.userData.legL.rotation.x = 0;
             e.userData.legR.rotation.x = 0;
 
-            // Добавляем лужу крови под зомби
             const blood = new THREE.Mesh(new THREE.CircleGeometry(0.8 + Math.random()*0.6, 12), mats.blood);
             blood.rotation.x = -Math.PI / 2;
             blood.position.set(e.position.x, 0.02, e.position.z);
             scene.add(blood);
 
-            // Перемещаем зомби в буфер мертвых тел с индивидуальной скоростью падения
             deadBodies.push({ body: e, blood: blood, fallSpeed: 4 + Math.random() * 2 });
             
-            // Если трупов больше 15 - удаляем самые старые
             if (deadBodies.length > 15) {
                 const oldest = deadBodies.shift();
                 scene.remove(oldest.body);
@@ -917,7 +1202,6 @@
         function onKeyDown(e) { 
             keys[e.code] = true; 
             if (!isPlaying || isPaused) return;
-            // Убрали проверку на KeyR
             if (e.code === 'KeyP') togglePause();
             
             if (e.code === 'Digit1') switchWeapon(1);
@@ -967,9 +1251,11 @@
 
         function updateWeaponUI() {
             const w = weapons[currentWep];
-            weaponNameText.innerText = `${w.name} (${currentWep})`;
+            const t = translations[currentLang];
+            let wepName = currentWep === 1 ? t.wep_1 : currentWep === 2 ? t.wep_2 : t.wep_3;
             
-            // Задаем бесконечность
+            weaponNameText.innerText = `${wepName} (${currentWep})`;
+            
             ammoText.innerText = "∞"; 
             maxAmmoText.innerText = "∞"; 
             
@@ -1003,10 +1289,8 @@
             const w = weapons[currentWep];
             const time = clock.getElapsedTime();
             
-            // Проверка только на скорострельность
             if (time - lastShootTime < w.rate) return;
 
-            // Стреляем без проверки патронов
             lastShootTime = time; updateWeaponUI();
             const gunOffset = new THREE.Vector3(0.3, 1.05, 1.6).applyQuaternion(playerBody.quaternion);
 
@@ -1016,7 +1300,7 @@
                 bullet.rotation.y = playerBody.rotation.y;
                 bullet.position.copy(player.position).add(gunOffset);
                 const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(playerBody.quaternion);
-                bullet.userData = { velocity: dir.multiplyScalar(60), life: 1.5, dmg: 1 };
+                bullet.userData = { velocity: dir.multiplyScalar(60), life: 1.5, dmg: 1 * damageMultiplier };
                 scene.add(bullet); bullets.push(bullet);
             } 
             else if (currentWep === 2) { 
@@ -1027,7 +1311,7 @@
                     bullet.rotation.y = playerBody.rotation.y + spread;
                     bullet.position.copy(player.position).add(gunOffset);
                     const dir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0,1,0), bullet.rotation.y);
-                    bullet.userData = { velocity: dir.multiplyScalar(50), life: 0.6, dmg: 1 }; 
+                    bullet.userData = { velocity: dir.multiplyScalar(50), life: 0.6, dmg: 1 * damageMultiplier }; 
                     scene.add(bullet); bullets.push(bullet);
                 }
             }
@@ -1035,18 +1319,16 @@
                 playSound('flamethrower');
                 const forward = new THREE.Vector3(0, 0, 1).applyQuaternion(playerBody.quaternion);
                 
-                // Спавн частиц огня
                 for(let i=0; i<4; i++) {
                     const spread = new THREE.Vector3((Math.random()-0.5)*0.15, (Math.random()-0.5)*0.15, 0).applyQuaternion(playerBody.quaternion);
                     const dir = forward.clone().add(spread).normalize();
                     const size = 0.2 + Math.random()*0.2;
                     const p = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.8 }));
                     p.position.copy(player.position).add(gunOffset);
-                    p.userData = { vel: dir.multiplyScalar(20), life: 0.4, isFire: true }; // Скорость 20 * Жизнь 0.4 = Дальность 8 метров
+                    p.userData = { vel: dir.multiplyScalar(20), life: 0.4, isFire: true }; 
                     scene.add(p); particles.push(p);
                 }
 
-                // Урон по площади (конус)
                 for (let j = enemies.length - 1; j >= 0; j--) {
                     const e = enemies[j];
                     const toEnemy = new THREE.Vector3().subVectors(e.position, player.position);
@@ -1054,9 +1336,9 @@
                     
                     if (dist <= 8.0) {
                         toEnemy.normalize();
-                        if (forward.angleTo(toEnemy) < Math.PI / 5) { // Угол поражения ~72 градуса
-                            e.userData.hp -= 0.5; // Частый, но небольшой урон
-                            if(Math.random() > 0.8) createParticleExplosion(e.position, 0xff5500, 1, 0.5); // Искры на враге
+                        if (forward.angleTo(toEnemy) < Math.PI / 5) { 
+                            e.userData.hp -= 0.5 * damageMultiplier; 
+                            if(Math.random() > 0.8) createParticleExplosion(e.position, 0xff5500, 1, 0.5); 
                             if (e.userData.hp <= 0) killEnemy(j);
                         }
                     }
@@ -1161,19 +1443,16 @@
                     walkTimer -= dt; if (walkTimer <= 0) { playSound('footstep'); walkTimer = 0.25; }
                 }
                 
-                // Анимация ног игрока (бег)
                 playerWalkTime += dt * 15;
                 playerLegL.rotation.x = Math.sin(playerWalkTime) * 0.8;
                 playerLegR.rotation.x = Math.sin(playerWalkTime + Math.PI) * 0.8;
                 
-                // Разворот ног по направлению движения
                 const moveAngle = Math.atan2(moveDir.x, moveDir.z);
                 let diff = moveAngle - playerLegs.rotation.y;
                 while (diff < -Math.PI) diff += Math.PI * 2;
                 while (diff > Math.PI) diff -= Math.PI * 2;
                 playerLegs.rotation.y += diff * 15 * dt;
             } else {
-                // Плавное возвращение ног в стойку
                 playerLegL.rotation.x += (0 - playerLegL.rotation.x) * 15 * dt;
                 playerLegR.rotation.x += (0 - playerLegR.rotation.x) * 15 * dt;
                 
@@ -1232,7 +1511,7 @@
                 if (!hit) {
                     for (let j = obstacles.length - 1; j >= 0; j--) {
                         const obs = obstacles[j];
-                        if (obs.userData.isBox) {
+                        if (obs.userData.isBox && !obs.userData.isWater) {
                              const dx = Math.abs(b.position.x - obs.position.x), dz = Math.abs(b.position.z - obs.position.z);
                              if (dx < obs.userData.boxSize.x/2 + 0.2 && dz < obs.userData.boxSize.z/2 + 0.2) {
                                  obs.userData.hp--; createParticleExplosion(b.position, obs.userData.mainMat?obs.userData.mainMat.color:0xddd, 4);
@@ -1245,44 +1524,60 @@
                 if (hit || b.userData.life <= 0) { scene.remove(b); bullets.splice(i, 1); }
             }
 
-            // Анимация падения мертвых зомби
             for (let i = deadBodies.length - 1; i >= 0; i--) {
                 const b = deadBodies[i];
                 if (b.body.rotation.x > -Math.PI / 2) {
                     b.body.rotation.x -= dt * b.fallSpeed;
-                    b.body.position.y -= dt * (1.0 * b.fallSpeed); // Тело немного опускается
+                    b.body.position.y -= dt * (1.0 * b.fallSpeed); 
                     if (b.body.rotation.x <= -Math.PI / 2) {
                         b.body.rotation.x = -Math.PI / 2;
-                        b.body.position.y = 0.25; // Фиксируем на земле
+                        b.body.position.y = 0.25; 
                     }
                 }
             }
 
-            if (zombiesToSpawn > 0) {
+            // --- ЛОГИКА ВОЛН ---
+            if (zombiesToSpawn === 0 && zombiesAlive === 0 && waveCountdown <= 0) {
+                waveCountdown = 10.0;
+                healDamage(100); 
+                damageMultiplier *= 1.1; 
+            }
+
+            if (waveCountdown > 0) {
+                waveCountdown -= dt;
+                const waveMsgDiv = document.getElementById('wave-message');
+                waveMsgDiv.style.display = 'block';
+                waveMsgDiv.innerText = translations[currentLang].wave_countdown.replace('{sec}', Math.ceil(waveCountdown));
+
+                if (waveCountdown <= 0) {
+                    waveMsgDiv.style.display = 'none';
+                    wave++;
+                    zombiesToSpawn = 15 + (wave - 1) * 5; 
+                    updateWeaponUI();
+                }
+            }
+
+            if (zombiesToSpawn > 0 && waveCountdown <= 0) {
                 spawnTimer -= dt;
                 if (spawnTimer <= 0) {
-                    const spawnCx = Math.floor(Math.random() * gridSize);
-                    const spawnCz = Math.floor(Math.random() * gridSize);
+                    const angle = Math.random() * Math.PI * 2;
+                    const distToSpawn = 30 + Math.random() * 20;
+                    const ex = player.position.x + Math.cos(angle) * distToSpawn;
+                    const ez = player.position.z + Math.sin(angle) * distToSpawn;
                     
-                    if (worldGrid[spawnCx][spawnCz] === 0) {
-                        const ex = spawnCx * chunkSize + 12.5 + (Math.random() - 0.5) * 20;
-                        const ez = spawnCz * chunkSize + 12.5 + (Math.random() - 0.5) * 20;
-                        
-                        if (Math.hypot(player.position.x - ex, player.position.z - ez) > 30) {
+                    if (ex > 5 && ex < 245 && ez > 5 && ez < 245) {
+                        if (!checkObstacleCollision(new THREE.Vector3(ex, 0, ez), 1.0)) {
                             createEnemy(ex, ez);
                             zombiesToSpawn--; zombiesAlive++; spawnTimer = 0.4 + Math.random()*0.6; updateWeaponUI();
                         }
                     }
                 }
-            } else if (zombiesAlive === 0) {
-                wave++; zombiesToSpawn = Math.min(30 + wave * 15, 120); updateWeaponUI();
             }
 
             for (let i = 0; i < enemies.length; i++) {
                 const e = enemies[i];
                 const distToPlayer = Math.hypot(player.position.x - e.position.x, player.position.z - e.position.z);
                 
-                // Отталкивание друг от друга (работает всегда)
                 for(let j=0; j<enemies.length; j++) {
                     if(i!==j) {
                         const dist = Math.hypot(e.position.x - enemies[j].position.x, e.position.z - enemies[j].position.z);
@@ -1297,96 +1592,48 @@
                     }
                 }
 
-                // Логика видимости (враг реагирует только если игрок ближе 20 метров)
-                if (distToPlayer <= 20) {
-                    e.rotation.y = Math.atan2(player.position.x - e.position.x, player.position.z - e.position.z);
+                e.rotation.y = Math.atan2(player.position.x - e.position.x, player.position.z - e.position.z);
 
-                    e.userData.attackTimer -= dt;
-                    
-                    // Если зомби подошел вплотную - он бьет в ближнем бою
-                    if (distToPlayer < 1.2) {
-                        if (e.userData.attackTimer <= 0) {
-                            takeDamage(10);
-                            createParticleExplosion(player.position, 0xff0000, 4);
-                            e.userData.attackTimer = 1.0; // Задержка между ударами 1 сек
-                        }
-                        
-                        // Останавливаем ноги при атаке
-                        e.userData.legL.rotation.x += (0 - e.userData.legL.rotation.x) * 15 * dt;
-                        e.userData.legR.rotation.x += (0 - e.userData.legR.rotation.x) * 15 * dt;
-                    } else {
-                        // Погоня за игроком
-                        const dir = new THREE.Vector3(player.position.x - e.position.x, 0, player.position.z - e.position.z);
-                        dir.normalize(); 
-                        const step = dir.multiplyScalar(e.userData.speed * dt);
-                        const newPos = e.position.clone().add(step);
-                        
-                        if (!checkObstacleCollision(newPos, e.userData.radius + 0.1)) {
-                            e.position.copy(newPos);
-                        } else {
-                            const newPosX = e.position.clone().add(new THREE.Vector3(step.x, 0, 0));
-                            if (!checkObstacleCollision(newPosX, e.userData.radius + 0.1)) {
-                                e.position.copy(newPosX);
-                            } else {
-                                const newPosZ = e.position.clone().add(new THREE.Vector3(0, 0, step.z));
-                                if (!checkObstacleCollision(newPosZ, e.userData.radius + 0.1)) {
-                                    e.position.copy(newPosZ);
-                                }
-                            }
-                        }
-                        
-                        e.userData.walkTime += dt * 15 * (e.userData.speed / 2.5);
-                        e.userData.legL.rotation.x = Math.sin(e.userData.walkTime) * 0.8;
-                        e.userData.legR.rotation.x = Math.sin(e.userData.walkTime + Math.PI) * 0.8;
+                e.userData.attackTimer -= dt;
+                
+                if (distToPlayer < 1.2) {
+                    if (e.userData.attackTimer <= 0) {
+                        takeDamage(10);
+                        createParticleExplosion(player.position, 0xff0000, 4);
+                        e.userData.attackTimer = 1.0; 
                     }
+                    
+                    e.userData.legL.rotation.x += (0 - e.userData.legL.rotation.x) * 15 * dt;
+                    e.userData.legR.rotation.x += (0 - e.userData.legR.rotation.x) * 15 * dt;
                 } else {
-                    // ПАТРУЛИРОВАНИЕ ОКРЕСТНОСТЕЙ (Игрок дальше 20 метров)
-                    e.userData.patrolAngle += dt * 0.4 * e.userData.patrolDir;
-                    const targetX = e.userData.spawnX + Math.cos(e.userData.patrolAngle) * e.userData.patrolRadius;
-                    const targetZ = e.userData.spawnZ + Math.sin(e.userData.patrolAngle) * e.userData.patrolRadius;
+                    const dir = new THREE.Vector3(player.position.x - e.position.x, 0, player.position.z - e.position.z);
+                    dir.normalize(); 
+                    const step = dir.multiplyScalar(e.userData.speed * dt);
+                    const newPos = e.position.clone().add(step);
                     
-                    const dir = new THREE.Vector3(targetX - e.position.x, 0, targetZ - e.position.z);
-                    
-                    if (dir.length() > 0.5) {
-                        dir.normalize(); 
-                        
-                        // Плавный поворот в сторону движения, чтобы лучи фонариков красиво скользили
-                        const targetRot = Math.atan2(dir.x, dir.z);
-                        let diff = targetRot - e.rotation.y;
-                        while (diff < -Math.PI) diff += Math.PI * 2;
-                        while (diff > Math.PI) diff -= Math.PI * 2;
-                        e.rotation.y += diff * dt * 3;
-
-                        // Скорость при патрулировании чуть ниже (0.6 от боевой)
-                        const step = dir.multiplyScalar((e.userData.speed * 0.6) * dt);
-                        const newPos = e.position.clone().add(step);
-                        
-                        if (!checkObstacleCollision(newPos, e.userData.radius + 0.1)) {
-                            e.position.copy(newPos);
+                    if (!checkObstacleCollision(newPos, e.userData.radius + 0.1)) {
+                        e.position.copy(newPos);
+                    } else {
+                        const newPosX = e.position.clone().add(new THREE.Vector3(step.x, 0, 0));
+                        if (!checkObstacleCollision(newPosX, e.userData.radius + 0.1)) {
+                            e.position.copy(newPosX);
                         } else {
-                            const newPosX = e.position.clone().add(new THREE.Vector3(step.x, 0, 0));
-                            if (!checkObstacleCollision(newPosX, e.userData.radius + 0.1)) {
-                                e.position.copy(newPosX);
-                            } else {
-                                const newPosZ = e.position.clone().add(new THREE.Vector3(0, 0, step.z));
-                                if (!checkObstacleCollision(newPosZ, e.userData.radius + 0.1)) {
-                                    e.position.copy(newPosZ);
-                                }
+                            const newPosZ = e.position.clone().add(new THREE.Vector3(0, 0, step.z));
+                            if (!checkObstacleCollision(newPosZ, e.userData.radius + 0.1)) {
+                                e.position.copy(newPosZ);
                             }
                         }
-                        
-                        // Анимация ног при спокойной ходьбе
-                        e.userData.walkTime += dt * 15 * ((e.userData.speed * 0.6) / 2.5);
-                        e.userData.legL.rotation.x = Math.sin(e.userData.walkTime) * 0.8;
-                        e.userData.legR.rotation.x = Math.sin(e.userData.walkTime + Math.PI) * 0.8;
                     }
+                    
+                    e.userData.walkTime += dt * 15 * (e.userData.speed / 2.5);
+                    e.userData.legL.rotation.x = Math.sin(e.userData.walkTime) * 0.8;
+                    e.userData.legR.rotation.x = Math.sin(e.userData.walkTime + Math.PI) * 0.8;
                 }
             }
             
             for (let i = drops.length - 1; i >= 0; i--) {
                 const d = drops[i]; 
                 d.rotation.y += dt * 2;
-                // Анимация парения (левитации) аптечек и патронов
                 d.position.y = d.userData.startY + Math.sin(clock.getElapsedTime() * 3 + d.userData.timeOffset) * 0.2; 
 
                 if (Math.hypot(player.position.x - d.position.x, player.position.z - d.position.z) < 1.5) {
@@ -1405,11 +1652,10 @@
                 const p = particles[i];
                 p.position.add(p.userData.vel.clone().multiplyScalar(dt));
                 
-                // Логика поведения частиц: огонь растет и дымит, искры падают
                 if (p.userData.isFire) {
                     p.scale.addScalar(dt * 8); 
                     p.material.opacity = (p.userData.life / 0.4) * 0.8;
-                    if (p.userData.life < 0.2) p.material.color.setHex(0x444444); // Остывает в дым
+                    if (p.userData.life < 0.2) p.material.color.setHex(0x444444); 
                 } else {
                     p.userData.vel.y -= 25 * dt; 
                     p.scale.setScalar(p.userData.life * 2);
@@ -1419,7 +1665,6 @@
                 if(p.userData.life <= 0 || (!p.userData.isFire && p.position.y < 0)) { scene.remove(p); particles.splice(i, 1); }
             }
 
-            // Анимация горящих бочек (мерцание света и размера пламени)
             for (let i = 0; i < obstacles.length; i++) {
                 const obs = obstacles[i];
                 if (obs.isFireBarrel) {
@@ -1429,19 +1674,17 @@
                 }
             }
 
-            // Анимация пилотного пламени
             if (playerFlame) {
                 if (currentWep === 3) {
                     playerFlame.visible = true; playerFlameLight.visible = true;
-                    const sc = 0.8 + Math.random() * 0.6; // Мерцание размера
+                    const sc = 0.8 + Math.random() * 0.6; 
                     playerFlame.scale.set(sc, sc, sc);
-                    playerFlame.material.color.setHSL(0.08 + Math.random() * 0.05, 1.0, 0.5); // Мерцание цвета
+                    playerFlame.material.color.setHSL(0.08 + Math.random() * 0.05, 1.0, 0.5); 
                 } else {
                     playerFlame.visible = false; playerFlameLight.visible = false;
                 }
             }
 
-            // --- ЛОГИКА ПОЛУПРОЗРАЧНОСТИ ОБЪЕКТОВ ---
             for (let i = 0; i < transparentGroups.length; i++) {
                 transparentGroups[i].userData.isTransparent = false;
             }
