@@ -73,6 +73,7 @@
             <div class="lang-switcher" style="margin-top: 0; display: inline-flex;">
                 <button class="lang-btn active" data-map="base" onclick="setMap('base')" id="btn-map-base">MILITARY BASE</button>
                 <button class="lang-btn" data-map="forest" onclick="setMap('forest')" id="btn-map-forest">DARK FOREST</button>
+                <button class="lang-btn" data-map="city" onclick="setMap('city')" id="btn-map-city">POST-APOC CITY</button>
             </div>
         </div>
         
@@ -141,7 +142,8 @@
                 wave_countdown: "New wave in {sec}s!",
                 map_lbl: "SELECT LOCATION:",
                 map_base: "MILITARY BASE",
-                map_forest: "DARK FOREST"
+                map_forest: "DARK FOREST",
+                map_city: "POST-APOC CITY"
             },
             RU: {
                 title: "DEAD BLOOD II",
@@ -162,7 +164,8 @@
                 wave_countdown: "Новая волна через {sec} сек!",
                 map_lbl: "ВЫБЕРИТЕ ЛОКАЦИЮ:",
                 map_base: "ВОЕННАЯ БАЗА",
-                map_forest: "ТЕМНЫЙ ЛЕС"
+                map_forest: "ТЕМНЫЙ ЛЕС",
+                map_city: "ГОРОД (ДЕНЬ)"
             },
             FR: {
                 title: "DEAD BLOOD II",
@@ -183,7 +186,8 @@
                 wave_countdown: "Nouvelle vague dans {sec}s !",
                 map_lbl: "CHOISIR LE LIEU:",
                 map_base: "BASE MILITAIRE",
-                map_forest: "FORÊT SOMBRE"
+                map_forest: "FORÊT SOMBRE",
+                map_city: "VILLE POST-APO"
             }
         };
         let currentLang = 'EN';
@@ -211,6 +215,7 @@
             document.getElementById('lbl-map-title').innerText = t.map_lbl;
             document.getElementById('btn-map-base').innerText = t.map_base;
             document.getElementById('btn-map-forest').innerText = t.map_forest;
+            document.getElementById('btn-map-city').innerText = t.map_city;
             
             document.querySelectorAll('.lang-btn:not([data-map])').forEach(btn => {
                 btn.classList.remove('active');
@@ -221,7 +226,8 @@
         }
 
         let scene, camera, renderer, composer;
-        let player, playerBody, flashLight, muzzleFlash, muzzleLight;
+        let player, playerBody, flashLight, auraLight, muzzleFlash, muzzleLight;
+        let ambientLight, dirLight;
         let clock = new THREE.Clock();
         
         let isPlaying = false;
@@ -249,7 +255,7 @@
         let visRaycaster = new THREE.Raycaster();
         let transparentGroups = [];
         let currentlyTransparent = [];
-        let flashTimer = 0; // Таймер для вспышки дула
+        let flashTimer = 0; 
         
         const playerSpeed = 12; 
         
@@ -292,7 +298,35 @@
                 btn.classList.remove('active');
                 if(btn.dataset.map === mapId) btn.classList.add('active');
             });
-            if (scene) resetWorld(); 
+            if (scene) {
+                updateEnvironment();
+                resetWorld(); 
+            }
+        }
+
+        function updateEnvironment() {
+            if (!scene) return;
+            
+            if (!scene.background) scene.background = new THREE.Color();
+            if (!scene.fog) scene.fog = new THREE.FogExp2(0xffffff, 0.035);
+
+            if (currentMapId === 'city') {
+                scene.background.setHex(0x8eb5c2); 
+                scene.fog.color.setHex(0x8eb5c2);
+                scene.fog.density = 0.015; 
+                if(ambientLight) { ambientLight.color.setHex(0xddeeff); ambientLight.intensity = 1.0; }
+                if(dirLight) { dirLight.color.setHex(0xffffff); dirLight.intensity = 1.5; }
+                if(flashLight) flashLight.intensity = 0;
+                if(auraLight) auraLight.intensity = 0;
+            } else {
+                scene.background.setHex(0x010203); 
+                scene.fog.color.setHex(0x010203);
+                scene.fog.density = 0.035; 
+                if(ambientLight) { ambientLight.color.setHex(0x446688); ambientLight.intensity = 2; }
+                if(dirLight) { dirLight.color.setHex(0x6688aa); dirLight.intensity = 0.1; }
+                if(flashLight) flashLight.intensity = 40.0;
+                if(auraLight) auraLight.intensity = 8.0;
+            }
         }
         
         const worldGridBase = [];
@@ -317,6 +351,15 @@
         }
         worldGridForest[5][5] = 0; worldGridForest[5][4] = 0; worldGridForest[5][6] = 0; worldGridForest[4][5] = 0; worldGridForest[6][5] = 0;
         
+        const worldGridCity = [];
+        for(let i=0; i<gridSize; i++){
+            worldGridCity[i] = [];
+            for(let j=0; j<gridSize; j++){
+                worldGridCity[i][j] = Math.random() > 0.6 ? 1 : 0; 
+            }
+        }
+        worldGridCity[5][5] = 0; worldGridCity[5][4] = 0; worldGridCity[5][6] = 0; worldGridCity[4][5] = 0; worldGridCity[6][5] = 0;
+        
         const weaponNameText = document.getElementById('weapon-name');
         const ammoText = document.getElementById('ammo-text');
         const maxAmmoText = document.getElementById('max-ammo-text');
@@ -336,7 +379,6 @@
         const radarCtx = radarCanvas.getContext('2d');
         const radarRange = 50; 
 
-        // Инициализация Howler.js и загрузка звуков (Mixkit + Google Drive)
         const sounds = {
             shoot_ar: new Howl({ 
                 src: ['https://assets.mixkit.co/active_storage/sfx/1662/1662-preview.mp3'], 
@@ -384,7 +426,7 @@
             const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#a69076'; ctx.fillRect(0, 0, 128, 128);
-            for(let i=0; i<1500; i++) {
+            for(let i=0; i<4000; i++) {
                 ctx.fillStyle = Math.random() > 0.5 ? '#8f7a60' : '#bdab95';
                 ctx.fillRect(Math.random()*128, Math.random()*128, 2, 2);
             }
@@ -519,7 +561,12 @@
         const texBrickRed = textureLoader.load('https://images.unsplash.com/photo-1495578942200-c5f5d2137def?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8YnJpY2slMjB0ZXh0dXJlfGVufDB8fDB8fHww');
         const texBrickGrey = textureLoader.load('https://plus.unsplash.com/premium_photo-1670168827639-033c8baa538e?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MXx8YnJpY2slMjB0ZXh0dXJlfGVufDB8fDB8fHww');
         
-        [texBrickRed, texBrickGrey].forEach(tex => {
+        // Новые текстуры для фасадов зданий в городе
+        const texFacade1 = textureLoader.load('https://images.unsplash.com/photo-1478979464727-af7d24e18554?q=80&w=830&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D');
+        const texFacade2 = textureLoader.load('https://plus.unsplash.com/premium_photo-1666529074154-eea375888917?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8OXx8ZmFjYWRlfGVufDB8fDB8fHww');
+        const texFacade3 = textureLoader.load('https://images.unsplash.com/photo-1523350305669-8b45966e3e89?w=900&auto=format&fit=crop&q=60&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTV8fGZhY2FkZXxlbnwwfHwwfHx8MA%3D%3D');
+
+        [texBrickRed, texBrickGrey, texFacade1, texFacade2, texFacade3].forEach(tex => {
             tex.wrapS = THREE.RepeatWrapping;
             tex.wrapT = THREE.RepeatWrapping;
             tex.repeat.set(2, 2);
@@ -541,7 +588,12 @@
             bullet: new THREE.SphereGeometry(0.08, 4, 4),
             flame: new THREE.BoxGeometry(1, 1, 1),
             blood: new THREE.CircleGeometry(1, 12),
-            aura: new THREE.RingGeometry(0.01, 1.2, 16)
+            aura: new THREE.RingGeometry(0.01, 1.2, 16),
+            carBody: new THREE.BoxGeometry(2.0, 0.6, 4.2),
+            carCabin: new THREE.BoxGeometry(1.8, 0.8, 2.0),
+            fencePost: new THREE.CylinderGeometry(0.1, 0.1, 3, 4),
+            manhole: new THREE.CylinderGeometry(0.6, 0.6, 0.05, 12),
+            cart: new THREE.BoxGeometry(0.6, 0.8, 0.8)
         };
 
         // --- МАТЕРИАЛЫ ---
@@ -588,7 +640,18 @@
             flameMat: new THREE.MeshBasicMaterial({ color: 0xff4400, transparent: true, opacity: 0.8 }),
 
             brickRedMat: new THREE.MeshStandardMaterial({ map: texBrickRed, roughness: 0.9 }),
-            brickGreyMat: new THREE.MeshStandardMaterial({ map: texBrickGrey, roughness: 0.9 })
+            brickGreyMat: new THREE.MeshStandardMaterial({ map: texBrickGrey, roughness: 0.9 }),
+
+            rustyMat: new THREE.MeshStandardMaterial({ color: 0x4a3020, roughness: 1.0, flatShading: true }),
+            carMat: new THREE.MeshStandardMaterial({ color: 0x2e4257, roughness: 0.3, flatShading: true }),
+            fenceMat: new THREE.MeshBasicMaterial({ color: 0x555555, wireframe: true }),
+            manholeMat: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 }),
+            
+            // Материалы фасадов и крыши
+            facadeMat1: new THREE.MeshStandardMaterial({ map: texFacade1, roughness: 0.9 }),
+            facadeMat2: new THREE.MeshStandardMaterial({ map: texFacade2, roughness: 0.9 }),
+            facadeMat3: new THREE.MeshStandardMaterial({ map: texFacade3, roughness: 0.9 }),
+            roofMat: new THREE.MeshStandardMaterial({ color: 0x555555, roughness: 0.9, flatShading: true })
         };
 
         const particleMatsCache = {};
@@ -603,8 +666,6 @@
             setLang('EN'); 
 
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x010203); 
-            scene.fog = new THREE.FogExp2(0x010203, 0.035); 
 
             legGeo = new THREE.CylinderGeometry(0.12, 0.08, 0.5, 8);
             legGeo.translate(0, -0.25, 0);
@@ -630,9 +691,9 @@
             composer.addPass(renderScene);
             composer.addPass(bloomPass);
 
-            const ambientLight = new THREE.AmbientLight(0x446688, 2); 
+            ambientLight = new THREE.AmbientLight(0x446688, 2); 
             scene.add(ambientLight);
-            const dirLight = new THREE.DirectionalLight(0x6688aa, 0.1); 
+            dirLight = new THREE.DirectionalLight(0x6688aa, 0.1); 
             dirLight.position.set(40, 60, 20);
             dirLight.castShadow = true;
             dirLight.shadow.mapSize.width = 1024; // Оптимизация теней
@@ -640,6 +701,7 @@
             scene.add(dirLight);
 
             createPlayer();
+            updateEnvironment(); 
             buildStaticWorld();
 
             player.position.set(125, 0, 125);
@@ -685,11 +747,16 @@
                 staticWorldObjs.push(createProps('solid_wall', 125, 251, 0, 252)); 
                 staticWorldObjs.push(createProps('solid_wall', -1, 125, Math.PI/2, 252));
                 staticWorldObjs.push(createProps('solid_wall', 251, 125, Math.PI/2, 252)); 
-            } else {
+            } else if (currentMapId === 'forest') {
                 staticWorldObjs.push(createProps('boundary_rocks', 125, -5, 0, 260));
                 staticWorldObjs.push(createProps('boundary_rocks', 125, 255, 0, 260)); 
                 staticWorldObjs.push(createProps('boundary_rocks', -5, 125, Math.PI/2, 260));
                 staticWorldObjs.push(createProps('boundary_rocks', 255, 125, Math.PI/2, 260)); 
+            } else if (currentMapId === 'city') {
+                staticWorldObjs.push(createProps('solid_wall', 125, -1, 0, 252));
+                staticWorldObjs.push(createProps('solid_wall', 125, 251, 0, 252)); 
+                staticWorldObjs.push(createProps('solid_wall', -1, 125, Math.PI/2, 252));
+                staticWorldObjs.push(createProps('solid_wall', 251, 125, Math.PI/2, 252)); 
             }
         }
 
@@ -788,7 +855,7 @@
             const flashTarget = new THREE.Object3D();
             flashTarget.position.set(0, 0.0, 15);
             
-            const auraLight = new THREE.PointLight(0xffeedd, 8.0, 15);
+            auraLight = new THREE.PointLight(0xffeedd, 8.0, 15);
             auraLight.position.set(0, 2.0, 0); 
             
             playerBody.add(flashLight);
@@ -1035,6 +1102,62 @@
                 const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mats.crateMat); b1.position.set(0, 0.6, 0); b1.castShadow = true; mesh.add(b1);
                 if(Math.random() > 0.5) { const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), mats.crateMat); b2.position.set(0.2, 1.8, -0.1); b2.rotation.y = 0.2; b2.castShadow = true; mesh.add(b2); }
                 hw = 0.8; hd = 0.8; hp = 15;
+            } else if (type === 'car') {
+                const body = new THREE.Mesh(geoCache.carBody, mats.carMat);
+                body.position.y = 0.5; body.castShadow = true; mesh.add(body);
+                const cabin = new THREE.Mesh(geoCache.carCabin, mats.carMat);
+                cabin.position.set(0, 1.2, -0.5); cabin.castShadow = true; mesh.add(cabin);
+                const wGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.2, 8);
+                for(let i of [-1.2, 1.2]) {
+                    for(let j of [-0.9, 0.9]) {
+                        const wheel = new THREE.Mesh(wGeo, mats.blackRubber);
+                        wheel.rotation.z = Math.PI/2; wheel.position.set(j, 0.35, i); wheel.castShadow = true; mesh.add(wheel);
+                    }
+                }
+                hw = 1.2; hd = 2.2; hp = 150;
+            } else if (type === 'car_broken') {
+                const body = new THREE.Mesh(geoCache.carBody, mats.rustyMat);
+                body.position.y = 0.4; body.rotation.z = 0.1; body.castShadow = true; mesh.add(body);
+                const cabin = new THREE.Mesh(geoCache.carCabin, mats.rustyMat);
+                cabin.position.set(0, 1.1, -0.5); cabin.rotation.z = 0.1; cabin.castShadow = true; mesh.add(cabin);
+                hw = 1.2; hd = 2.2; hp = 80;
+            } else if (type === 'building_city') {
+                const w = customLen || (10 + Math.random() * 10);
+                const d = 10 + Math.random() * 10;
+                const h = (15 + Math.random() * 20) / 2.5; 
+                
+                const facades = [mats.facadeMat1, mats.facadeMat2, mats.facadeMat3];
+                const selectedFacade = facades[Math.floor(Math.random() * facades.length)];
+                
+                const buildingMats = [
+                    selectedFacade, 
+                    selectedFacade, 
+                    mats.roofMat,   
+                    mats.roofMat,   
+                    selectedFacade, 
+                    selectedFacade  
+                ];
+                
+                const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), buildingMats);
+                b.position.y = h/2; b.castShadow = true; mesh.add(b);
+                hw = (rot===0) ? w/2 : d/2; hd = (rot===0) ? d/2 : w/2; hp = 99999;
+            } else if (type === 'fence') {
+                const w = customLen || 10;
+                const b = new THREE.Mesh(new THREE.BoxGeometry(w, 3, 0.1), mats.fenceMat);
+                b.position.y = 1.5; mesh.add(b);
+                const post1 = new THREE.Mesh(geoCache.fencePost, mats.blackRubber);
+                post1.position.set(-w/2, 1.5, 0); mesh.add(post1);
+                const post2 = new THREE.Mesh(geoCache.fencePost, mats.blackRubber);
+                post2.position.set(w/2, 1.5, 0); mesh.add(post2);
+                hw = (rot===0) ? w/2 : 0.2; hd = (rot===0) ? 0.2 : w/2; hp = 50;
+            } else if (type === 'manhole') {
+                const b = new THREE.Mesh(geoCache.manhole, mats.manholeMat);
+                b.position.y = 0.02; mesh.add(b);
+                hw = 0.8; hd = 0.8; hp = 99999;
+            } else if (type === 'cart') {
+                const b = new THREE.Mesh(geoCache.cart, mats.fenceMat);
+                b.position.y = 0.5; mesh.add(b);
+                hw = 0.4; hd = 0.5; hp = 10;
             } else { return null; }
 
             mesh.position.set(x, 0, z); mesh.rotation.y = rot;
@@ -1078,7 +1201,8 @@
 
         function generateChunk(cx, cz) {
             if (currentMapId === 'base') generateBaseChunk(cx, cz);
-            else generateForestChunk(cx, cz);
+            else if (currentMapId === 'forest') generateForestChunk(cx, cz);
+            else if (currentMapId === 'city') generateCityChunk(cx, cz);
         }
 
         function generateBaseChunk(cx, cz) {
@@ -1161,6 +1285,49 @@
                 }
             }
             
+            activeChunks.set(`${cx},${cz}`, objs.filter(o => o !== null));
+        }
+
+        function generateCityChunk(cx, cz) {
+            const objs = [];
+            const sx = cx * chunkSize;
+            const sz = cz * chunkSize;
+            
+            objs.push(createRoadDecal(sx, sz));
+            
+            if (worldGridCity[cx][cz] === 1) { // Квартал со зданиями
+                const bX = sx + 12.5; const bZ = sz + 12.5;
+                
+                const blockBase = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), mats.concrete);
+                blockBase.rotation.x = -Math.PI/2; blockBase.position.set(bX, 0.015, bZ);
+                scene.add(blockBase); objs.push(blockBase);
+                
+                const bldg = createProps('building_city', bX, bZ, 0, 15);
+                if (bldg) objs.push(bldg);
+                
+                // Декорации вокруг зданий
+                for(let i=0; i<6; i++) {
+                    const edgeX = sx + Math.random() * 25;
+                    const edgeZ = sz + Math.random() * 25;
+                    if (Math.hypot(edgeX - bX, edgeZ - bZ) > 8) { 
+                        const rand = Math.random();
+                        if (rand > 0.6) objs.push(createProps('trash', edgeX, edgeZ, 0));
+                        else if (rand > 0.4) objs.push(createProps('fence', edgeX, edgeZ, Math.random()>0.5?0:Math.PI/2, 5));
+                        else if (rand > 0.2) objs.push(createProps('cart', edgeX, edgeZ, Math.random()*Math.PI));
+                        else objs.push(createProps('bush', edgeX, edgeZ, 0));
+                    }
+                }
+            } else { // Улицы
+                for(let i=0; i<3; i++) {
+                    const px = sx + 5 + Math.random() * 15;
+                    const pz = sz + 5 + Math.random() * 15;
+                    const rot = Math.random()>0.5?0:Math.PI/2;
+                    const rand = Math.random();
+                    if (rand > 0.6) objs.push(createProps('car', px, pz, rot));
+                    else if (rand > 0.3) objs.push(createProps('car_broken', px, pz, rot));
+                    else objs.push(createProps('manhole', px, pz, 0));
+                }
+            }
             activeChunks.set(`${cx},${cz}`, objs.filter(o => o !== null));
         }
 
@@ -1748,13 +1915,16 @@
                 if (obs.isFireBarrel) {
                     const sc = 0.8 + Math.random() * 0.4;
                     obs.fireMesh.scale.set(sc, sc + Math.random() * 0.5, sc);
-                    obs.fireLight.intensity = 1.5 + Math.random();
+                    if(currentMapId !== 'city') obs.fireLight.intensity = 1.5 + Math.random(); 
+                    else obs.fireLight.intensity = 0;
                 }
             }
 
             if (playerFlame) {
                 if (currentWep === 3) {
-                    playerFlame.visible = true; playerFlameLight.visible = true;
+                    playerFlame.visible = true; 
+                    if(currentMapId !== 'city') playerFlameLight.visible = true; 
+                    else playerFlameLight.visible = false;
                     const sc = 0.8 + Math.random() * 0.6; 
                     playerFlame.scale.set(sc, sc, sc);
                     playerFlame.material.color.setHSL(0.08 + Math.random() * 0.05, 1.0, 0.5); 
