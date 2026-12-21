@@ -508,7 +508,7 @@
             const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#152b12'; ctx.fillRect(0, 0, 128, 128);
-            for(let i=0; i<3000; i++) {
+            for(let i=0; i<2000; i++) {
                 ctx.fillStyle = Math.random() > 0.5 ? '#1a3617' : '#0e1c0c';
                 ctx.fillRect(Math.random()*128, Math.random()*128, 2, 2);
             }
@@ -522,7 +522,7 @@
             const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#333'; ctx.fillRect(0, 0, 128, 128);
-            for(let i=0; i<2000; i++) {
+            for(let i=0; i<1500; i++) {
                 ctx.fillStyle = Math.random() > 0.5 ? '#222' : '#444';
                 ctx.globalAlpha = Math.random() * 0.5;
                 ctx.fillRect(Math.random()*128, Math.random()*128, Math.random()*5+2, Math.random()*5+2);
@@ -535,7 +535,7 @@
             const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
             const ctx = canvas.getContext('2d');
             ctx.fillStyle = '#0a1e3f'; ctx.fillRect(0, 0, 128, 128);
-            for(let i=0; i<1000; i++) {
+            for(let i=0; i<500; i++) {
                 ctx.fillStyle = '#112d59';
                 ctx.fillRect(Math.random()*128, Math.random()*128, Math.random()*10+5, 2);
             }
@@ -673,6 +673,7 @@
             const aspect = window.innerWidth / window.innerHeight;
             camera = new THREE.OrthographicCamera(-viewSize * aspect, viewSize * aspect, viewSize, -viewSize, 1, 1000);
             
+            // Оптимизация производительности: без антиалиасинга
             renderer = new THREE.WebGLRenderer({ antialias: false }); 
             renderer.setSize(window.innerWidth, window.innerHeight);
             renderer.shadowMap.enabled = true;
@@ -684,6 +685,7 @@
             document.body.appendChild(renderer.domElement);
 
             const renderScene = new THREE.RenderPass(scene, camera);
+            // Оптимизация: Bloom работает в половинном разрешении экрана
             const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth/2, window.innerHeight/2), 1.5, 0.4, 0.85); 
             composer = new THREE.EffectComposer(renderer);
             composer.addPass(renderScene);
@@ -694,7 +696,7 @@
             dirLight = new THREE.DirectionalLight(0x6688aa, 0.1); 
             dirLight.position.set(40, 60, 20);
             dirLight.castShadow = true;
-            dirLight.shadow.mapSize.width = 1024; 
+            dirLight.shadow.mapSize.width = 1024; // Оптимизация теней
             dirLight.shadow.mapSize.height = 1024; 
             scene.add(dirLight);
 
